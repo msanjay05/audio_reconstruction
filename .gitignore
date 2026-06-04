@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE and OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Project runtime artifacts
+uploads/
+output/
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aac
+
+# Celery / Redis (local state)
+celerybeat-schedule
+celerybeat.pid
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Coqui TTS model cache (downloaded on first run, ~1.8 GB)
+# macOS
+Library/Application Support/tts/
+# Linux
+.local/share/tts/
+
+# PyTorch / Hugging Face caches (optional local downloads)
+.cache/
+torch_cache/
+
+# Logs and test scratch
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
+/tmp/
+
+# Jupyter
+.ipynb_checkpoints/
