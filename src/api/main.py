@@ -79,7 +79,7 @@ def reconstruct_audio(
     target_text: str = Form(..., description="Text to synthesize with extracted context."),
     language_code: Optional[str] = Form(
         default=None,
-        description="XTTS language code (e.g. en, es, fr). Inferred from text when omitted.",
+        description="Optional XTTS language override. When omitted, detected from source audio.",
     ),
 ) -> ReconstructionAcceptedResponse:
     """

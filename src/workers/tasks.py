@@ -12,6 +12,7 @@ Broker and result backend default to Redis at redis://localhost:6379/0.
 Override with CELERY_BROKER_URL and CELERY_RESULT_BACKEND environment variables.
 
 Voice cloning uses Coqui XTTS v2. On first run the model is downloaded (~1.8 GB).
+Language for synthesis is detected from the reference audio (Whisper tiny, ~75 MB on first use).
 Set VOICE_CLONING_DEVICE=cuda for GPU inference when available.
 Set COQUI_TOS_AGREED=1 after reviewing https://coqui.ai/cpml (non-commercial) or use a commercial license.
 """

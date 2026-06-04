@@ -61,7 +61,7 @@ class ContextualAudioSynthesizer:
             target_text: Text to synthesize in the cloned voice.
             acoustic_context_manifest: Acoustic context manifest from feature extraction.
             source_audio_path: Reference recording used for voice cloning.
-            language_code: Optional XTTS language code (e.g. ``en``). Inferred when omitted.
+            language_code: Optional XTTS language override. When omitted, detected from source audio.
 
         Returns:
             Mono floating-point waveform in approximately [-1, 1].

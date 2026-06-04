@@ -48,9 +48,10 @@ Library/Application Support/tts/
 # Linux
 .local/share/tts/
 
-# PyTorch / Hugging Face caches (optional local downloads)
+# PyTorch / Hugging Face / Whisper caches (optional local downloads)
 .cache/
 torch_cache/
+.whisper/
 
 # Logs and test scratch
 *.log
