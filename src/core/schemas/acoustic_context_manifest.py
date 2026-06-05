@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from core.language_detection.xtts_language_codes import SUPPORTED_XTTS_LANGUAGE_CODES
+
 from .acoustic_environment_profile import AcousticEnvironmentProfile
 from .prosody_profile import ProsodyProfile
 
@@ -39,6 +41,16 @@ class AcousticContextManifest(BaseModel):
             description="Semantic version or build label of the pipeline that produced this manifest.",
         ),
     ]
+    detected_spoken_language_code: Annotated[
+        str,
+        Field(
+            min_length=2,
+            description=(
+                "XTTS language code detected from the source recording "
+                "(e.g. en, hi). Synthesis uses this language exclusively."
+            ),
+        ),
+    ]
     acoustic_environment_profile: AcousticEnvironmentProfile
     prosody_profile: ProsodyProfile
     source_audio_uri: Annotated[
@@ -52,6 +64,20 @@ class AcousticContextManifest(BaseModel):
         Optional[str],
         Field(default=None, description="Optional free-form annotations for downstream consumers."),
     ]
+
+    @field_validator("detected_spoken_language_code")
+    @classmethod
+    def validate_detected_spoken_language_code_is_supported(
+        cls,
+        detected_spoken_language_code: str,
+    ) -> str:
+        normalized_code = detected_spoken_language_code.strip().lower()
+        if normalized_code not in SUPPORTED_XTTS_LANGUAGE_CODES:
+            raise ValueError(
+                f"detected_spoken_language_code '{detected_spoken_language_code}' "
+                "is not supported by XTTS v2."
+            )
+        return normalized_code
 
     @field_validator("created_at_utc")
     @classmethod

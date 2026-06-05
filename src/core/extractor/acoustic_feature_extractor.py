@@ -8,6 +8,7 @@ import librosa
 import numpy as np
 import scipy.signal
 
+from core.language_detection import ReferenceAudioLanguageDetector
 from core.schemas import (
     AcousticContextManifest,
     AcousticEnvironmentProfile,
@@ -104,10 +105,14 @@ class AcousticFeatureExtractor:
             audio_samples=audio_samples,
             audio_sample_rate_hertz=audio_sample_rate_hertz,
         )
+        detected_spoken_language_code = ReferenceAudioLanguageDetector().detect_xtts_language_code_or_raise(
+            str(resolved_path.resolve())
+        )
 
         return AcousticContextManifest(
             source_audio_duration_seconds=float(audio_duration_seconds),
             processing_pipeline_version=self._processing_pipeline_version,
+            detected_spoken_language_code=detected_spoken_language_code,
             acoustic_environment_profile=acoustic_environment_profile,
             prosody_profile=prosody_profile,
             source_audio_uri=str(resolved_path.resolve()),

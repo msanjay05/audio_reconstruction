@@ -52,7 +52,6 @@ class ContextualAudioSynthesizer:
         target_text: str,
         acoustic_context_manifest: AcousticContextManifest,
         source_audio_path: str,
-        language_code: Optional[str] = None,
     ) -> np.ndarray:
         """
         Speak target text in the reference voice, then apply manifest room and prosody shaping.
@@ -61,7 +60,6 @@ class ContextualAudioSynthesizer:
             target_text: Text to synthesize in the cloned voice.
             acoustic_context_manifest: Acoustic context manifest from feature extraction.
             source_audio_path: Reference recording used for voice cloning.
-            language_code: Optional XTTS language override. When omitted, detected from source audio.
 
         Returns:
             Mono floating-point waveform in approximately [-1, 1].
@@ -86,7 +84,7 @@ class ContextualAudioSynthesizer:
             self._voice_cloning_engine.synthesize_speech_from_reference_voice(
                 target_text=target_text,
                 reference_audio_path=str(resolved_source_path.resolve()),
-                language_code=language_code,
+                spoken_language_code=acoustic_context_manifest.detected_spoken_language_code,
             )
         )
         voice_waveform = self._resample_waveform(

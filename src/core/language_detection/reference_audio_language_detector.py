@@ -7,34 +7,18 @@ import threading
 from pathlib import Path
 from typing import Optional
 
+import logging
+
 import librosa
 import numpy as np
 
+from core.language_detection.xtts_language_codes import WHISPER_TO_XTTS_LANGUAGE_CODE
+
+logger = logging.getLogger(__name__)
+
 WHISPER_SAMPLE_RATE_HERTZ = 16000
-
-# Whisper ISO-639-1 codes mapped to Coqui XTTS v2 language identifiers.
-WHISPER_TO_XTTS_LANGUAGE_CODE = {
-    "en": "en",
-    "es": "es",
-    "fr": "fr",
-    "de": "de",
-    "it": "it",
-    "pt": "pt",
-    "pl": "pl",
-    "tr": "tr",
-    "ru": "ru",
-    "nl": "nl",
-    "cs": "cs",
-    "ar": "ar",
-    "zh": "zh-cn",
-    "hu": "hu",
-    "ko": "ko",
-    "ja": "ja",
-    "hi": "hi",
-}
-
 DEFAULT_WHISPER_MODEL_SIZE = "tiny"
-MINIMUM_LANGUAGE_DETECTION_CONFIDENCE = 0.20
+MINIMUM_LANGUAGE_DETECTION_CONFIDENCE = 0.10
 
 _whisper_model_lock = threading.Lock()
 _shared_whisper_model: Optional[object] = None
@@ -103,10 +87,41 @@ class ReferenceAudioLanguageDetector:
         )
         detection_confidence = float(language_probability_by_code[detected_whisper_code])
 
-        if detection_confidence < self._minimum_confidence:
+        mapped_language_code = WHISPER_TO_XTTS_LANGUAGE_CODE.get(detected_whisper_code)
+        if mapped_language_code is None:
             return None
 
-        return WHISPER_TO_XTTS_LANGUAGE_CODE.get(detected_whisper_code)
+        if detection_confidence < self._minimum_confidence:
+            logger.warning(
+                "Low-confidence language detection (%.2f) for '%s'; using '%s' anyway.",
+                detection_confidence,
+                detected_whisper_code,
+                mapped_language_code,
+            )
+
+        return mapped_language_code
+
+    def detect_xtts_language_code_or_raise(self, reference_audio_path: str) -> str:
+        """
+        Detect spoken language from reference audio or raise when unsupported.
+
+        Args:
+            reference_audio_path: Path to the speaker reference audio.
+
+        Returns:
+            XTTS language code matching the reference recording.
+
+        Raises:
+            ValueError: If language cannot be detected or is not supported by XTTS v2.
+        """
+        detected_language_code = self.detect_xtts_language_code(reference_audio_path)
+        if detected_language_code is not None:
+            return detected_language_code
+
+        raise ValueError(
+            "Could not detect a supported spoken language from the reference audio. "
+            "Use a clear speech recording of at least 3 seconds in a supported language."
+        )
 
     def _load_whisper_model(self) -> object:
         """

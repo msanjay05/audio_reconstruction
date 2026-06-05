@@ -74,7 +74,6 @@ def process_audio_reconstruction_task(
     self,
     source_audio_path: str,
     target_text: str,
-    language_code: Optional[str] = None,
 ) -> str:
     """
     Extract acoustic context from a source file, synthesize new speech, and save the result.
@@ -85,7 +84,6 @@ def process_audio_reconstruction_task(
     Args:
         source_audio_path: Filesystem path to the reference audio used for context extraction.
         target_text: Text content passed into the contextual synthesis pipeline.
-        language_code: Optional XTTS language code (e.g. ``en``). Inferred when omitted.
 
     Returns:
         Absolute filesystem path to the saved master WAV output file.
@@ -111,7 +109,6 @@ def process_audio_reconstruction_task(
         target_text=target_text,
         acoustic_context_manifest=acoustic_context_manifest,
         source_audio_path=str(source_path.resolve()),
-        language_code=language_code,
     )
 
     audio_sample_rate_hertz = (

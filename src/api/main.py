@@ -76,10 +76,9 @@ class TaskStatusResponse(BaseModel):
 )
 def reconstruct_audio(
     source_audio: UploadFile = File(..., description="Reference audio for context extraction."),
-    target_text: str = Form(..., description="Text to synthesize with extracted context."),
-    language_code: Optional[str] = Form(
-        default=None,
-        description="Optional XTTS language override. When omitted, detected from source audio.",
+    target_text: str = Form(
+        ...,
+        description="Text to synthesize in the same language as the source audio.",
     ),
 ) -> ReconstructionAcceptedResponse:
     """
@@ -123,11 +122,9 @@ def reconstruct_audio(
         raise HTTPException(status_code=400, detail=audio_validation_error)
 
     try:
-        normalized_language_code = language_code.strip() if language_code else None
         celery_result = process_audio_reconstruction_task.delay(
             str(saved_source_path.resolve()),
             normalized_target_text,
-            normalized_language_code,
         )
     except Exception as enqueue_error:
         saved_source_path.unlink(missing_ok=True)

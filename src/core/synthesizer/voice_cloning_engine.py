@@ -10,50 +10,11 @@ from typing import Optional
 
 import numpy as np
 
-from core.language_detection import ReferenceAudioLanguageDetector
+from core.language_detection.xtts_language_codes import SUPPORTED_XTTS_LANGUAGE_CODES
 
 DEFAULT_XTTS_MODEL_NAME = "tts_models/multilingual/multi-dataset/xtts_v2"
-DEFAULT_VOICE_CLONING_LANGUAGE = "en"
 DEFAULT_INFERENCE_DEVICE = "cpu"
 MINIMUM_REFERENCE_AUDIO_DURATION_SECONDS = 3.0
-
-# XTTS v2 language codes supported by the bundled multilingual model.
-SUPPORTED_XTTS_LANGUAGE_CODES = frozenset({
-    "en",
-    "es",
-    "fr",
-    "de",
-    "it",
-    "pt",
-    "pl",
-    "tr",
-    "ru",
-    "nl",
-    "cs",
-    "ar",
-    "zh-cn",
-    "hu",
-    "ko",
-    "ja",
-    "hi",
-})
-
-LANGUAGE_CODE_ALIASES = {
-    "english": "en",
-    "spanish": "es",
-    "french": "fr",
-    "german": "de",
-    "italian": "it",
-    "portuguese": "pt",
-    "hindi": "hi",
-    "hin": "hi",
-    "japanese": "ja",
-    "korean": "ko",
-    "chinese": "zh-cn",
-    "mandarin": "zh-cn",
-    "arabic": "ar",
-    "russian": "ru",
-}
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +33,6 @@ class VoiceCloningEngine:
         self,
         model_name: str = DEFAULT_XTTS_MODEL_NAME,
         inference_device: str = DEFAULT_INFERENCE_DEVICE,
-        default_language: str = DEFAULT_VOICE_CLONING_LANGUAGE,
-        reference_audio_language_detector: Optional[ReferenceAudioLanguageDetector] = None,
     ) -> None:
         """
         Configure the XTTS model identifier and inference device.
@@ -81,39 +40,30 @@ class VoiceCloningEngine:
         Args:
             model_name: Coqui model name for voice cloning.
             inference_device: Torch device string, typically ``cpu`` or ``cuda``.
-            default_language: Fallback XTTS language when audio and text inference fail.
-            reference_audio_language_detector: Detector for language from reference audio.
         """
         self._model_name = os.environ.get("VOICE_CLONING_MODEL_NAME", model_name)
         self._inference_device = os.environ.get("VOICE_CLONING_DEVICE", inference_device)
-        self._default_language = os.environ.get("VOICE_CLONING_LANGUAGE", default_language)
-        self._reference_audio_language_detector = (
-            reference_audio_language_detector or ReferenceAudioLanguageDetector(
-                inference_device=self._inference_device,
-            )
-        )
 
     def synthesize_speech_from_reference_voice(
         self,
         target_text: str,
         reference_audio_path: str,
-        language_code: Optional[str] = None,
+        spoken_language_code: str,
     ) -> tuple[np.ndarray, int]:
         """
         Generate new speech in the cloned voice of the reference recording.
 
         Args:
-            target_text: Text content to speak.
+            target_text: Text content to speak (should match ``spoken_language_code``).
             reference_audio_path: Path to the speaker reference WAV (or compatible audio).
-            language_code: Optional XTTS override (e.g. ``hi``). When omitted, detected from
-                reference audio, then target text script, then default.
+            spoken_language_code: XTTS language code from the source recording (e.g. ``hi``).
 
         Returns:
             Tuple of (mono waveform as float64, sample rate in hertz).
 
         Raises:
             FileNotFoundError: If the reference audio file does not exist.
-            ValueError: If text is empty or synthesis fails.
+            ValueError: If text is empty, language is unsupported, or synthesis fails.
             RuntimeError: If coqui-tts is not installed.
         """
         normalized_text = target_text.strip()
@@ -126,17 +76,22 @@ class VoiceCloningEngine:
 
         self._validate_reference_audio_duration(reference_path)
 
-        resolved_language = self._resolve_language_code(
-            reference_audio_path=reference_path,
-            target_text=normalized_text,
-            language_code=language_code,
+        normalized_spoken_language_code = spoken_language_code.strip().lower()
+        if normalized_spoken_language_code not in SUPPORTED_XTTS_LANGUAGE_CODES:
+            raise ValueError(
+                f"spoken_language_code '{spoken_language_code}' is not supported by XTTS v2."
+            )
+
+        logger.info(
+            "Synthesizing with XTTS language '%s' (from source audio)",
+            normalized_spoken_language_code,
         )
         text_to_speech_model = self._load_text_to_speech_model()
 
         synthesized_samples = text_to_speech_model.tts(
             text=normalized_text,
             speaker_wav=str(reference_path.resolve()),
-            language=resolved_language,
+            language=normalized_spoken_language_code,
             split_sentences=True,
         )
         waveform = np.asarray(synthesized_samples, dtype=np.float64)
@@ -226,98 +181,3 @@ class VoiceCloningEngine:
                 f"Received {reference_audio_info.duration:.2f} seconds."
             )
 
-    def _resolve_language_code(
-        self,
-        reference_audio_path: Path,
-        target_text: str,
-        language_code: Optional[str],
-    ) -> str:
-        """
-        Resolve the XTTS language for synthesis.
-
-        Priority: explicit ``language_code`` → reference audio detection → target text
-        script → configured default.
-
-        Args:
-            reference_audio_path: Speaker reference audio path.
-            target_text: Input text for synthesis.
-            language_code: Optional explicit language code or alias (e.g. ``hi``, ``hindi``).
-
-        Returns:
-            Normalized XTTS language code.
-
-        Raises:
-            ValueError: If an explicit language_code is not supported.
-        """
-        if language_code is not None and language_code.strip():
-            return self._normalize_language_code(language_code)
-
-        detected_language_code = self._reference_audio_language_detector.detect_xtts_language_code(
-            str(reference_audio_path.resolve())
-        )
-        if (
-            detected_language_code is not None
-            and detected_language_code in SUPPORTED_XTTS_LANGUAGE_CODES
-        ):
-            logger.info(
-                "XTTS language '%s' detected from reference audio: %s",
-                detected_language_code,
-                reference_audio_path,
-            )
-            return detected_language_code
-
-        text_inferred_language = self._infer_language_code_from_text(target_text)
-        logger.info(
-            "XTTS language '%s' inferred from target text (audio detection inconclusive)",
-            text_inferred_language,
-        )
-        return text_inferred_language
-
-    @classmethod
-    def _normalize_language_code(cls, language_code: str) -> str:
-        """
-        Normalize user-provided language codes and aliases to XTTS codes.
-
-        Args:
-            language_code: Raw language string from API or environment.
-
-        Returns:
-            XTTS-compatible language code (e.g. ``hi`` for Hindi).
-
-        Raises:
-            ValueError: If the language is not supported by XTTS v2.
-        """
-        normalized_language = language_code.strip().lower().replace("_", "-")
-        resolved_language = LANGUAGE_CODE_ALIASES.get(normalized_language, normalized_language)
-
-        if resolved_language not in SUPPORTED_XTTS_LANGUAGE_CODES:
-            supported_sorted = ", ".join(sorted(SUPPORTED_XTTS_LANGUAGE_CODES))
-            raise ValueError(
-                f"Unsupported language_code '{language_code}'. "
-                f"Supported codes: {supported_sorted}"
-            )
-        return resolved_language
-
-    def _infer_language_code_from_text(self, target_text: str) -> str:
-        """
-        Infer a coarse XTTS language code from the target text script.
-
-        Args:
-            target_text: Input text for synthesis.
-
-        Returns:
-            XTTS-compatible language code string.
-        """
-        if any("\u0900" <= character <= "\u097F" for character in target_text):
-            return "hi"
-        if any("\u0400" <= character <= "\u04FF" for character in target_text):
-            return "ru"
-        if any("\u4e00" <= character <= "\u9fff" for character in target_text):
-            return "zh-cn"
-        if any("\u3040" <= character <= "\u30ff" for character in target_text):
-            return "ja"
-        if any("\uac00" <= character <= "\ud7af" for character in target_text):
-            return "ko"
-        if any("\u0600" <= character <= "\u06FF" for character in target_text):
-            return "ar"
-        return self._normalize_language_code(self._default_language)

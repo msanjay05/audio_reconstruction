@@ -69,7 +69,7 @@ curl -X POST 'http://localhost:8000/v1/reconstruct' \
   -F 'target_text=A computer terminal.'
 ```
 
-Hindi (language is detected from the reference audio automatically):
+Hindi example (language is taken from the reference audio, not from guessing the text):
 
 ```bash
 curl -X POST 'http://localhost:8000/v1/reconstruct' \
@@ -77,7 +77,7 @@ curl -X POST 'http://localhost:8000/v1/reconstruct' \
   -F 'target_text=यह एक कंप्यूटर टर्मिनल है।'
 ```
 
-Use a clear speech reference (≥ 3 seconds). **Language is inferred from the uploaded audio** via Whisper (e.g. Hindi → `hi`, English → `en`). Pass `language_code` only to override detection.
+Use a clear speech reference (≥ 3 seconds). **Synthesis always uses the language detected from that recording** (stored as `detected_spoken_language_code` on the manifest). Write `target_text` in the same language.
 
 Response (`202 Accepted`):
 
@@ -98,7 +98,7 @@ On success, `output_file_path` points to the reconstructed WAV under `output/`.
 - Real speech (not music-only or HTML saved as `.wav`)
 - At least **3 seconds** for reliable XTTS cloning
 - Formats: `.wav`, `.flac`, `.mp3`, `.ogg`, `.m4a`, `.aac`
-- **Language** is detected from this file (Whisper `tiny`); `language_code` in the API only overrides it
+- **Language** is detected from this file at extraction time (Whisper `tiny`) and reused for synthesis
 
 ## Project layout
 
@@ -125,7 +125,6 @@ src/
 | `AUDIO_DETOKENIZER_MAX_UPLOAD_BYTES` | `52428800` | Max upload size (50 MB) |
 | `COQUI_TOS_AGREED` | — | Set to `1` after accepting CPML terms |
 | `VOICE_CLONING_DEVICE` | `cpu` | `cpu` or `cuda` |
-| `VOICE_CLONING_LANGUAGE` | `en` | Fallback when audio detection and text inference both fail |
 | `WHISPER_MODEL_SIZE` | `tiny` | Whisper model for reference-audio language detection |
 | `WHISPER_DEVICE` | `cpu` | Device for Whisper (`cpu` or `cuda`) |
 | `VOICE_CLONING_MODEL_NAME` | `tts_models/multilingual/multi-dataset/xtts_v2` | Coqui model id |
